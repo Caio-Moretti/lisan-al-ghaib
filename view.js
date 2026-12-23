@@ -149,6 +149,7 @@ function at(rec, t) { const f = Math.max(0, (t - rec.t0) * 30), n = rec.pts.leng
 function sendMv(force) { const p = me(), s = [Math.round(p.x), Math.round(p.y), V.ang.toFixed(2)].join(); if (s === mvLast && !force) return; mvLast = s; toHost({ t: 'mv', x: p.x, y: p.y, ang: V.ang }); }
 function fireNow() {
   if (!V.charge || !myTurn()) return; const p = me(); if (p.vyy) { V.charge = 0; return; }
+  if (V.ct < .18) { V.charge = 0; V.pow = 0; toast('Segure o clique para carregar a força e solte para atirar'); return; }
   V.last = V.pow; V.charge = 0; V.phase = 'wait'; toHost({ t: 'fire', x: p.x, y: p.y, ang: V.ang, pow: V.pow, k: V.sel }); hud();
 }
 function castNow(k) { const p = me(); if (p.vyy) return; V.phase = 'wait'; toHost({ t: 'fire', x: p.x, y: p.y, ang: V.ang, pow: 50, k }); V.sel = 0; hud(); }
@@ -173,7 +174,7 @@ function update(dt) {
     else if (keys[' '] && V.walk > 0 && !V.charge) { V.walk = Math.max(0, V.walk - JUMPCOST); p.vyy = -JUMP; p.vxx = dir * JUMPX; p.ax = p.ay = 0; V.pan = 0; keys[' '] = 0; }
     else if (dir && V.walk > 0 && !V.charge) { V.wa = (V.wa || 0) + 105 * dt; while (V.wa >= 1 && V.walk > 0) { V.wa--; const r = walkStep(V.ter, p, dir); if (!r) { V.wa = 0; break; } V.walk--; p.mov = 1; if (r === 2) { p.vyy = 1; break; } } V.pan = 0; if (Math.cos(V.ang) * dir < 0) V.ang = Math.PI - V.ang; }
     mvT += dt; if (mvT > .08) { mvT = 0; sendMv(); }
-    if (V.charge) { V.ct += dt; const u = V.ct / 1.7 % 2; V.pow = Math.max(3, 100 * (u < 1 ? u : 2 - u)); if (performance.now() > V.end) fireNow(); }
+    if (V.charge) { V.ct += dt; V.pow = Math.min(100, 20 + 80 * V.ct / 2.4); if (performance.now() > V.end) { V.charge = 0; V.pow = 0; toast('Acabou o tempo'); } }
   }
   const gh = V.on && me(); if (V.gcam > 0) V.gcam -= dt;
   if (gh && gh.dead && gh.gx !== undefined && V.phase !== 'over') {
@@ -247,7 +248,7 @@ function drawGhost(g, p) {
 }
 function drawAim(g, p) {
   const sk = V.sel === 3 ? SPECIALS[p.sp] : CLS[p.cls].sk[V.sel]; if (!sk || sk.cast) return; const pw = V.charge ? V.pow : (V.last || 60), v = pw / 100 * VMAX, m = muzzle(p, V.ang); let x = m.x, y = m.y, vx = Math.cos(V.ang) * v, vy = -Math.sin(V.ang) * v;
-  g.strokeStyle = INK; g.lineWidth = 2; for (let i = 0; i < 27; i++) { vx += V.wind * WINDK * (sk.wf ?? 1) / 60; vy += GRAV / 60; x += vx / 60; y += vy / 60; if (i % 3 === 0) { g.globalAlpha = 1 - i / 30; g.fillStyle = '#fff6da'; g.beginPath(); g.arc(x, y, 4.6 - i * .08, 0, 7); g.fill(); g.stroke(); } } g.globalAlpha = 1;
+  g.strokeStyle = INK; g.lineWidth = 2; for (let i = 0; i < 27; i++) { vx += V.wind * WINDK * (sk.wf ?? 1) / 60; vy += GRAV / 60; x += vx / 60; y += vy / 60; if (V.ter.solid(x, y)) { g.globalAlpha = 1; outlined(g, '✕', x, y + 8, 26, '#ff5a3c'); break; } if (i % 3 === 0) { g.globalAlpha = 1 - i / 30; g.fillStyle = '#fff6da'; g.beginPath(); g.arc(x, y, 4.6 - i * .08, 0, 7); g.fill(); g.stroke(); } } g.globalAlpha = 1;
   if (V.haunt === 'trap') sprite(g, 'trap', V.mx, V.my, 40);
 }
 function drawTitle(g) { g.translate(c0(), 0); const L = [['mago', 1, 1], ['cavaleiro', 0, 0], ['ladino', 3, 0]]; L.forEach(([k, col, hat], i) => { const s = i === 1 ? 2.7 : 2.3; for (const sd of [-1, 1]) { if (sd * (i - 1) < 0 || (i === 1 && sd > 0)) continue; } g.save(); g.translate([-520, 0, 520][i], 905); g.scale(i === 2 ? -s : s, s * (1 + Math.sin(V.time * 2 + i) * .012)); if (i !== 1) drawHero(g, { cls: k, col, hat }); g.restore(); }); }

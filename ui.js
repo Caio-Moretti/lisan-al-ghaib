@@ -100,10 +100,11 @@ cv.addEventListener('pointerdown', e => {
   audio(); V.sx = e.clientX; V.sy = e.clientY; if (!V.on) return; if (document.activeElement) document.activeElement.blur(); [V.mx, V.my] = toWorld(e.clientX, e.clientY);
   if (e.button === 2 || e.button === 1) { drag = [e.clientX, e.clientY]; cv.setPointerCapture(e.pointerId); return; } if (e.button) return;
   if (V.haunt === 'trap') { V.haunt = null; toHost({ t: 'haunt', what: 'trap', x: V.mx }); return; }
-  if (myTurn() && !me().vyy) { aimAt(); V.charge = 1; V.ct = 0; V.pow = 3; cv.setPointerCapture(e.pointerId); }
+  if (myTurn() && !me().vyy) { aimAt(); V.charge = 1; V.ct = 0; V.pow = 20; cv.setPointerCapture(e.pointerId); }
 });
 function aimAt() { const p = me(); [V.mx, V.my] = toWorld(V.sx, V.sy); V.ang = Math.atan2(-(V.my - (p.y - CLS[p.cls].cy)), V.mx - p.x); }
 cv.addEventListener('pointermove', e => {
+  if (V.charge && (e.buttons & 2)) { V.charge = 0; V.pow = 0; toast('Tiro cancelado'); }
   V.sx = e.clientX; V.sy = e.clientY;
   if (!V.on) return; if (drag) { V.cam.x -= (e.clientX - drag[0]) / V.cam.z; V.cam.y -= (e.clientY - drag[1]) / V.cam.z; drag = [e.clientX, e.clientY]; V.pan = 1; }
   [V.mx, V.my] = toWorld(e.clientX, e.clientY); if (myTurn() && !drag) aimAt();
@@ -112,7 +113,7 @@ cv.addEventListener('pointerup', e => { if (e.button === 0) fireNow(); drag = nu
 cv.addEventListener('contextmenu', e => e.preventDefault()); cv.addEventListener('wheel', e => { e.preventDefault(); V.zoom = clamp(V.zoom * (e.deltaY < 0 ? 1.1 : .9), .5, 1.7); }, { passive: false });
 addEventListener('keydown', e => {
   if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || !V.on || e.ctrlKey || e.metaKey) return; const k = e.key.toLowerCase(); if (k === ' ') { e.preventDefault(); if (document.activeElement) document.activeElement.blur(); if (e.repeat) return; } keys[k] = 1;
-  if (k >= '1' && k <= '4') choose(+k - 1); if (k === 'escape') { V.charge = 0; V.haunt = null; } if (k.startsWith('arrow')) e.preventDefault();
+  if (k >= '1' && k <= '4' && !e.repeat) choose(+k - 1); if (k === 'escape') { V.charge = 0; V.haunt = null; } if (k.startsWith('arrow')) e.preventDefault();
 });
 addEventListener('keyup', e => { keys[e.key.toLowerCase()] = 0; }); addEventListener('blur', () => { for (const k in keys) keys[k] = 0; V.charge = 0; });
 addEventListener('beforeunload', e => { if (NET.host && ROOM && ROOM.ps.some(p => p.conn)) e.preventDefault(); });

@@ -167,7 +167,7 @@ function hostRecv(id, m) {
   if (m.t === 'gm') { if (p.dead) cast({ t: 'gm', id, x: num(m.x, 0, W), y: num(m.y, -250, H) }); return; }
   if (m.t === 'haunt') { haunt(p, ['wind', 'curse', 'trap'].includes(m.what) ? m.what : 'curse', num(m.x, 0, W)); return; }
   if (S.phase !== 'aim' || cur() !== p || p.dead) return;
-  if (m.t === 'mv' || m.t === 'fire') { p.x = num(m.x, 16, W - 16); p.y = num(m.y, 0, H + 60); p.ang = num(m.ang, -4, 7); }
+  if (m.t === 'mv' || m.t === 'fire') { p.x = num(m.x, -400, W + 400); p.y = num(m.y, 0, H + 60); p.ang = num(m.ang, -4, 7); }
   if (m.t === 'mv') {
     if (p.y > WATER + 8) { p.dead = 1; p.hp = 0; S.phase = 'anim'; cast({ t: 'ev', evs: [{ k: 'splash', x: p.x }, { k: 'die', id: p.id, how: 'queda' }] }); after(1500, nextTurn); return; }
     cast({ t: 'mv', id, x: p.x, y: p.y, ang: p.ang }); const evs = collect(p);
@@ -189,7 +189,7 @@ function botPlay() {
   best = best || { a: p.x < W / 2 ? .9 : Math.PI - .9, pw: 70 };
   const a = best.a + rnd(-.045, .045), pw = clamp(best.pw + rnd(-3, 3), 5, 100);
   p.ang = a; cast({ t: 'mv', id: p.id, x: p.x, y: p.y, ang: a });
-  btimer = setTimeout(() => { if (S && S.phase === 'aim' && cur() === p) fire(p, k, a, pw); }, 1100);
+  btimer = setTimeout(() => { if (S && S.phase === 'aim' && cur() === p && p.bot) fire(p, k, a, pw); }, 1100);
 }
 
 // Tenta a ligação direta e, se ela não abrir em 3,5 s, também o retransmissor. Vale a que responder primeiro.

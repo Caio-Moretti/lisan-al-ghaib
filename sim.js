@@ -63,7 +63,7 @@ class Terrain {
 }
 // Um passo de 1px. Retorna 0 bloqueado, 1 andou, 2 ficou sem chão.
 function walkStep(ter, p, dir) {
-  const nx = p.x + dir; if (nx < 16 || nx > W - 16) return 0;
+  const nx = p.x + dir; // sem parede nos cantos: quem passa da borda cai
   let ny = p.y, c = 0; while (ter.foot(nx, ny) && c <= 4) { ny--; c++; }
   if (c > 4) return 0;
   let d = 0; while (!ter.foot(nx, ny + 1) && d < 5) { ny++; d++; }
@@ -76,7 +76,7 @@ function airStep(ter, p, dt, dir) {
   p.vyy += 720 * dt; p.ax = (p.ax || 0) + (p.vxx || 0) * dt; p.ay = (p.ay || 0) + p.vyy * dt;
   while (Math.abs(p.ax) >= 1) {
     const s = Math.sign(p.ax), nx = p.x + s; p.ax -= s; let c = 0; while (c <= 6 && ter.foot(nx, p.y - c)) c++;
-    if (c > 6 || nx < 16 || nx > W - 16 || ter.solid(nx + s * 9, p.y - 22)) { p.vxx = 0; p.ax = 0; break; } p.x = nx; p.y -= c;
+    if (c > 6 || ter.solid(nx + s * 9, p.y - 22)) { p.vxx = 0; p.ax = 0; break; } p.x = nx; p.y -= c;
   }
   while (Math.abs(p.ay) >= 1) {
     const s = Math.sign(p.ay); p.ay -= s;
@@ -117,7 +117,7 @@ function simulate(S, p, sk, ang, pow, dragon) {
   };
   const impact = (o, x, y, direct) => {
     if (o.k === 'tele') {
-      if (p.dead) return; let ty = Math.round(y), c = 0; const tx = clamp(Math.round(x), 16, W - 16);
+      if (p.dead) return; let ty = Math.round(y), c = 0; const tx = Math.round(x);
       while (S.ter.foot(tx, ty) && c++ < 60) ty--;
       ev({ k: 'tele', id: p.id, x: p.x, y: p.y, tx, ty }); p.x = tx; p.y = ty; launch(p, 0, 0); return;
     }
@@ -164,7 +164,7 @@ function simulate(S, p, sk, ang, pow, dragon) {
       const q = a.q; a.age++; let done = 0;
       a.vy += GRAV * 1.7 * dt; const sub = Math.max(1, Math.ceil(Math.hypot(a.vx, a.vy) * dt / 2));
       for (let s = 0; s < sub && !done; s++) {
-        const nx = clamp(q.x + a.vx * dt / sub, 16, W - 16), ny = q.y + a.vy * dt / sub;
+        const nx = clamp(q.x + a.vx * dt / sub, -400, W + 400), ny = q.y + a.vy * dt / sub;
         if (S.ter.solid(nx + Math.sign(a.vx) * 9, q.y - 16)) a.vx *= -.3; else q.x = nx;
         if (a.vy < 0) { if (S.ter.solid(q.x, ny - 46)) a.vy = 0; else q.y = ny; }
         else if (S.ter.foot(q.x, ny + 1)) { q.y = ny; done = 1; } else q.y = ny;
