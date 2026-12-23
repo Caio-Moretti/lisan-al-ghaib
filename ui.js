@@ -57,12 +57,12 @@ $('bCopy').onclick = async () => { const u = location.origin + location.pathname
 const HELP = $('help').textContent;
 function uiPlay() { show(null); const h = $('help'); h.hidden = false; h.textContent = HELP; setTimeout(() => { h.hidden = true; }, 60000); }
 $('emotes').innerHTML = EMO.map((e, i) => `<button data-i="${i}">${e}</button>`).join(''); $('emotes').onclick = e => { if (e.target.dataset.i) toHost({ t: 'emo', i: +e.target.dataset.i }); };
-$('ghostbar').innerHTML = '<span>Assombre os vivos:</span><button class="btn" data-w="wind">Virar o vento</button><button class="btn" data-w="rock">Largar pedra</button><button class="btn" data-w="trap">Largar armadilha</button>';
-$('ghostbar').onclick = e => { const w = e.target.dataset.w; if (!w) return; if (w === 'trap') { V.haunt = 'trap'; toast('Clique no mapa onde a armadilha vai cair'); } else { const g = me(); toHost({ t: 'haunt', what: w, x: g.gx, y: g.gy + 40 }); } };
+$('ghostbar').innerHTML = '<span>Assombre os vivos:</span><button class="btn" data-w="wind">Virar o vento</button><button class="btn" data-w="rock">Jogar pedra</button><button class="btn" data-w="trap">Largar armadilha</button>';
+$('ghostbar').onclick = e => { const w = e.target.dataset.w; if (!w) return; if (w === 'wind') toHost({ t: 'haunt', what: w }); else { V.haunt = w; toast(w === 'rock' ? 'Clique no mapa onde a pedra vai cair. Ela empurra, sem dano' : 'Clique no mapa onde a armadilha vai cair'); } };
 $('skills').onclick = e => { const b = e.target.closest('.sk'); if (b) choose(+b.dataset.k); };
 $('bSkip').onclick = () => { if (myTurn()) { V.phase = 'wait'; toHost({ t: 'skip' }); } };
 function choose(k) { if (!myTurn() || V.charge) return; const p = me(), sk = k === 3 ? SPECIALS[p.sp] : CLS[p.cls].sk[k]; if (!sk || (k < 3 && p.cd[k])) return; if (sk.cast) return castNow(k); V.sel = k; hud(); }
-const ICON = { cavaleiro: ['axe', 'shield', 'hammer'], mago: ['fire', 'tele', 'mark'], ladino: ['dagger', 'dagger', 'poison'] };
+const ICON = { cavaleiro: ['axe', 'leap', 'hammer'], mago: ['fire', 'tele', 'mark'], ladino: ['dagger', 'hook', 'poison'] };
 let skKey = '';
 function hud() {
   if (!V.on) return; const m = me();
@@ -70,7 +70,7 @@ function hud() {
   $('roundv').textContent = 'Rodada ' + V.round;
   if (m) {
     const list = [...CLS[m.cls].sk]; if (m.sp) list.push(SPECIALS[m.sp]); const key = m.cls + m.sp;
-    if (key !== skKey) { skKey = key; $('skills').innerHTML = list.map((s, k) => `<button class="sk" data-k="${k}" title="${s.d}"><canvas width="68" height="68"></canvas><span>${s.nome}</span></button>`).join(''); [...$('skills').children].forEach((b, k) => sprite(b.firstChild.getContext('2d'), k === 3 ? m.sp : ICON[m.cls][k], 34, 34, 62, k === 1 && m.cls === 'ladino' ? -.7 : 0)); }
+    if (key !== skKey) { skKey = key; $('skills').innerHTML = list.map((s, k) => `<button class="sk" data-k="${k}" title="${s.d}"><canvas width="68" height="68"></canvas><span>${s.nome}</span></button>`).join(''); [...$('skills').children].forEach((b, k) => sprite(b.firstChild.getContext('2d'), k === 3 ? m.sp : ICON[m.cls][k], 34, 34, 62)); }
     [...$('skills').children].forEach((b, k) => { const cd = k < 3 ? m.cd[k] : 0; b.classList.toggle('on', k === V.sel); b.disabled = cd > 0; let e = b.querySelector('em'); if (cd) { if (!e) b.append(e = document.createElement('em')); e.textContent = cd; } else if (e) e.remove(); });
     $('bottom').hidden = !!m.dead; $('ghostbar').hidden = !(m.dead && m.boo && V.phase === 'aim');
   }
@@ -99,7 +99,7 @@ let drag = null;
 cv.addEventListener('pointerdown', e => {
   audio(); V.sx = e.clientX; V.sy = e.clientY; if (!V.on) return; if (document.activeElement) document.activeElement.blur(); [V.mx, V.my] = toWorld(e.clientX, e.clientY);
   if (e.button === 2 || e.button === 1) { drag = [e.clientX, e.clientY]; cv.setPointerCapture(e.pointerId); return; } if (e.button) return;
-  if (V.haunt === 'trap') { V.haunt = null; toHost({ t: 'haunt', what: 'trap', x: V.mx }); return; }
+  if (V.haunt) { const what = V.haunt; V.haunt = null; toHost({ t: 'haunt', what, x: V.mx }); return; }
   if (myTurn() && !me().vyy) { aimAt(); V.charge = 1; V.ct = 0; V.pow = 20; cv.setPointerCapture(e.pointerId); }
 });
 function aimAt() { const p = me(); [V.mx, V.my] = toWorld(V.sx, V.sy); V.ang = Math.atan2(-(V.my - (p.y - CLS[p.cls].cy)), V.mx - p.x); }

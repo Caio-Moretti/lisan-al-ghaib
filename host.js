@@ -82,7 +82,7 @@ const pub = () => S.ps.map(p => ({ id: p.id, name: p.name, cls: p.cls, col: p.co
 
 function hostStart() {
   const theme = ROOM.theme === 'sorteio' ? pick(Object.keys(THEMES)) : ROOM.theme, map = makeMap(theme);
-  S = { map, ter: new Terrain(map), cr: [], items: [], rocks: [], wind: 0, round: 0, idx: -1, phase: 'intro', t0: Date.now() };
+  S = { map, ter: new Terrain(map), cr: [], items: [], wind: 0, round: 0, idx: -1, phase: 'intro', t0: Date.now() };
   const n = ROOM.ps.length, slots = Array.from({ length: n }, (_, i) => i).sort(() => Math.random() - .5);
   S.ps = ROOM.ps.map((r, i) => {
     const x = Math.round((slots[i] + .5) / n * (W - 160) + 80 + rnd(-40, 40)), i4 = x >> 2, y = S.ter.topAt(x, Math.min(map.hs[i4 - 2], map.hs[i4], map.hs[i4 + 2]) - 6), c = CLS[r.cls];
@@ -110,7 +110,7 @@ function collect(p) {
   }
   return evs;
 }
-function turnMsg(again) { return { t: 'turn', id: cur().id, again, wind: S.wind, round: S.round, secs: Math.max(1, (S.end - Date.now()) / 1000), ps: pub(), items: S.items, rocks: S.rocks, dragon: (Date.now() - S.t0) / 60000 > DRAGON_MIN }; }
+function turnMsg(again) { return { t: 'turn', id: cur().id, again, wind: S.wind, round: S.round, secs: Math.max(1, (S.end - Date.now()) / 1000), ps: pub(), items: S.items, dragon: (Date.now() - S.t0) / 60000 > DRAGON_MIN }; }
 function checkOver() {
   const al = S.ps.filter(p => !p.dead); if (al.length > 1) return false;
   clearTimeout(htimer); clearTimeout(btimer); const w = al[0], r = w && ROOM.ps.find(p => p.id === w.id); if (r) r.wins++;
@@ -138,7 +138,7 @@ function nextTurn() {
 function beginAim(secs, again) {
   S.phase = 'aim'; S.end = Date.now() + secs * 1000; cast(turnMsg(again)); after(secs * 1000 + 1200, nextTurn);
   if (cur().bot) botSoon();
-  for (const g of S.ps) if (g.dead && g.bot && g.boo && Math.random() < .3) setTimeout(() => { if (S && S.phase === 'aim') { const v = pick(S.ps.filter(q => !q.dead)); haunt(g, pick(['wind', 'rock', 'rock', 'trap']), v.x + rnd(-60, 60), v.y - 280); } }, rnd(400, 1100));
+  for (const g of S.ps) if (g.dead && g.bot && g.boo && Math.random() < .3) setTimeout(() => { if (S && S.phase === 'aim') { const v = pick(S.ps.filter(q => !q.dead)); haunt(g, pick(['wind', 'rock', 'rock', 'trap']), v.x + rnd(-60, 60)); } }, rnd(400, 1100));
 }
 function play(rec, extra, then) { cast({ t: 'shot', ...extra, ...rec, ps: pub(), items: S.items }); after(rec.dur * 1000 + 1300, then); }
 function fire(p, k, ang, pow) {
@@ -149,12 +149,18 @@ function fire(p, k, ang, pow) {
   play(rec, { by: p.id, sk: k, nome: sk.nome }, () => { if (!S || checkOver()) return; if (sk.free && !p.dead) beginAim(clamp(left, 20, TURN), true); else nextTurn(); });
   return true;
 }
-function haunt(g, what, x, y0) {
+function haunt(g, what, x) {
   if (!g.dead || !g.boo || S.phase !== 'aim') return; const c = cur(); g.boo = 0; const m = { t: 'haunt', id: g.id, what, bot: g.bot };
   if (what === 'wind') { S.wind = r1((S.wind > 0 ? -1 : 1) * rnd(3.5, 6)); m.wind = S.wind; }
-  else if (what === 'rock') { S.rocks.push({ x: clamp(Math.round(x) || 0, 0, W), y: clamp(Math.round(y0) || 0, -250, H - 80) }); m.rocks = S.rocks; }
+  else if (what === 'rock') { /* cai logo abaixo */ }
   else { x = clamp(Math.round(x) || 0, 30, W - 30); if (Math.abs(x - c.x) < 45) x += x < c.x ? -45 : 45; const y = S.ter.topAt(x, 0); if (y < WATER) S.items.push({ id: itemId++, k: 'trap', x, y }); m.items = S.items; }
   cast(m);
+  if (what === 'rock') { // interrompe a vez por um instante e devolve o tempo que faltava
+    const left = Math.max(8, (S.end - Date.now()) / 1000); S.phase = 'anim';
+    const rec = simulate(S, null, null, 0, 0, false, clamp(Math.round(x) || 0, 10, W - 10));
+    for (const q of S.ps) for (const e of collect(q)) { e.t = rec.dur; rec.ev.push(e); }
+    cast({ t: 'shot', rock: 1, ...rec, ps: pub(), items: S.items }); after(rec.dur * 1000 + 450, () => { if (!S || checkOver()) return; if (c.dead) nextTurn(); else beginAim(left, 2); });
+  }
 }
 const num = (v, a, b) => { v = Number(v); return Number.isFinite(v) ? clamp(v, a, b) : a; };
 function hostRecv(id, m) {
@@ -164,7 +170,7 @@ function hostRecv(id, m) {
   if (m.t === 'emo') { cast({ t: 'emo', id, i: num(m.i, 0, 7) | 0 }); return; }
   if (!S) return; const p = S.ps.find(q => q.id === id); if (!p) return;
   if (m.t === 'gm') { if (p.dead) cast({ t: 'gm', id, x: num(m.x, 0, W), y: num(m.y, -250, H) }); return; }
-  if (m.t === 'haunt') { haunt(p, ['wind', 'rock', 'trap'].includes(m.what) ? m.what : 'wind', num(m.x, 0, W), num(m.y, -250, H)); return; }
+  if (m.t === 'haunt') { haunt(p, ['wind', 'rock', 'trap'].includes(m.what) ? m.what : 'wind', num(m.x, 0, W)); return; }
   if (S.phase !== 'aim' || cur() !== p || p.dead) return;
   if (m.t === 'mv' || m.t === 'fire') { p.x = num(m.x, -400, W + 400); p.y = num(m.y, 0, H + 60); p.ang = num(m.ang, -4, 7); }
   if (m.t === 'mv') {
@@ -177,8 +183,7 @@ function hostRecv(id, m) {
 function botSoon() { clearTimeout(btimer); btimer = setTimeout(botPlay, 1300); }
 function botPlay() {
   if (!S || S.phase !== 'aim') return; const p = cur(); if (!p.bot || p.dead) return;
-  if (p.cls === 'cavaleiro' && !p.cd[1] && !p.sh && Math.random() < .7) return void fire(p, 1, p.ang, 0);
-  const foes = S.ps.filter(q => !q.dead && q !== p), opts = [0]; if (!p.cd[2]) opts.push(2, 2); if (p.cls === 'ladino' && !p.cd[1]) opts.push(1); if (p.sp) opts.push(3, 3);
+  const foes = S.ps.filter(q => !q.dead && q !== p), opts = [0]; if (!p.cd[2]) opts.push(2, 2); if (p.sp) opts.push(3, 3);
   const k = pick(opts), sk = k === 3 ? SPECIALS[p.sp] : CLS[p.cls].sk[k]; let best = null;
   for (let i = 0; i < 420; i++) {
     const a = rnd(.15, Math.PI - .15), pw = rnd(30, 100), h = probe(S, p, a, pw, sk.wf ?? 1); if (!h) continue;
