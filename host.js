@@ -30,21 +30,28 @@ function addBot() {
 
 function hostNet(done, fail) {
   const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; NET.code = Array.from({ length: 5 }, () => A[ri(0, A.length - 1)]).join('');
-  const peer = NET.peer = new Peer(PREFIX + NET.code); let ok = 0;
-  peer.on('open', () => { if (!ok) { ok = 1; done(); } });
-  peer.on('error', e => { console.warn('peer', e.type); if (!ok) { peer.destroy(); e.type === 'unavailable-id' ? hostNet(done, fail) : fail(); } });
-  peer.on('disconnected', () => setTimeout(() => { if (!peer.destroyed) peer.reconnect(); }, 1500));
-  peer.on('connection', conn => {
-    conn.seen = Date.now(); let pid = null;
-    conn.on('data', m => {
-      conn.seen = Date.now(); if (!m || typeof m !== 'object') return;
-      if (m.t === 'hello') { pid = hostHello(conn, m); return; }
-      if (pid !== null && ROOM.ps.some(p => p.id === pid && p.conn === conn)) hostRecv(pid, m);
-    });
-    const gone = () => { if (pid !== null) { const p = ROOM.ps.find(q => q.id === pid && q.conn === conn); if (p) dropped(p); pid = null; } };
-    conn.on('close', gone); conn.on('error', gone); conn.gone = gone;
+  let ok = 0; const up = () => { if (!ok && !NET.quit) { ok = 1; done(); } };
+  const relayOn = () => { if (!NET.relayEnd && !NET.quit) NET.relayEnd = Relay.host(NET.code, hostConn, up); };
+  const giveUp = setTimeout(() => { if (!ok && !NET.quit) { ok = 1; fail(); } }, 15000); const done0 = done; done = () => { clearTimeout(giveUp); done0(); };
+  if (window.Peer) {
+    const peer = NET.peer = new Peer(PREFIX + NET.code);
+    peer.on('open', () => { relayOn(); up(); });
+    peer.on('error', e => { console.warn('peer', e.type); if (ok || NET.quit) return; if (e.type === 'unavailable-id') { clearTimeout(giveUp); peer.destroy(); hostNet(done0, fail); } else relayOn(); });
+    peer.on('disconnected', () => setTimeout(() => { if (!peer.destroyed) peer.reconnect(); }, 1500));
+    peer.on('connection', hostConn);
+  } else relayOn();
+  clearInterval(NET.beat);
+  NET.beat = setInterval(() => { if (ROOM) for (const p of ROOM.ps.slice()) if (p.conn) { send(p.conn, { t: 'ping' }); if (Date.now() - p.conn.seen > 15000) { const c = p.conn; c.close(); if (c.gone) c.gone(); } } }, 3000);
+}
+function hostConn(conn) {
+  conn.seen = Date.now(); let pid = null;
+  conn.on('data', m => {
+    conn.seen = Date.now(); if (!ROOM || !m || typeof m !== 'object') return;
+    if (m.t === 'hello') { pid = hostHello(conn, m); return; }
+    if (pid !== null && ROOM.ps.some(p => p.id === pid && p.conn === conn)) hostRecv(pid, m);
   });
-  NET.beat = setInterval(() => { for (const p of ROOM.ps) if (p.conn) { send(p.conn, { t: 'ping' }); if (Date.now() - p.conn.seen > 15000) { const c = p.conn; c.close(); if (c.gone) c.gone(); } } }, 3000);
+  const gone = () => { if (pid !== null && ROOM) { const p = ROOM.ps.find(q => q.id === pid && q.conn === conn); if (p) dropped(p); } pid = null; };
+  conn.on('close', gone); conn.on('error', gone); conn.gone = gone;
 }
 function hostHello(conn, m) {
   let p = ROOM.ps.find(q => q.token && q.token === m.token);
@@ -182,19 +189,26 @@ function botPlay() {
   btimer = setTimeout(() => { if (S && S.phase === 'aim' && cur() === p) fire(p, k, a, pw); }, 1100);
 }
 
+// Tenta a ligação direta e, se ela não abrir em 3,5 s, também o retransmissor. Vale a que responder primeiro.
 function join(code, profile, fail) {
-  NET.host = false; NET.code = code; NET.quit = false; let ok = 0;
-  const peer = NET.peer = new Peer(); const t = setTimeout(() => { if (!ok) { ok = 1; NET.quit = true; peer.destroy(); fail('Não consegui conectar. Confira o código e se a sala está aberta.'); } }, 15000);
-  peer.on('error', e => { console.warn('peer', e.type); if (!ok) { ok = 1; clearTimeout(t); NET.quit = true; peer.destroy(); fail(e.type === 'peer-unavailable' ? 'Não existe sala com esse código.' : 'Não consegui conectar. Tente de novo.'); } });
-  peer.on('open', () => {
-    const c = NET.conn = peer.connect(PREFIX + code, { reliable: true }); let last = Date.now();
-    c.on('open', () => { ok = 1; NET.tries = 0; clearTimeout(t); send(c, { t: 'hello', token: token(), ...profile }); });
-    c.on('data', m => { last = Date.now(); if (m && m.t === 'ping') send(c, m); else if (m && m.t === 'no') { NET.quit = true; peer.destroy(); fail(m.why); } else onMsg(m); });
-    const iv = setInterval(() => { if (ok && Date.now() - last > 15000) c.close(); }, 3000);
-    c.on('close', () => {
-      clearInterval(iv); if (NET.quit || NET.conn !== c) return; peer.destroy();
-      if (NET.tries++ < 5) { toast('Conexão caiu. Tentando voltar...'); setTimeout(() => join(code, profile, w => { fail(w); }), 1500); } else { NET.quit = true; fail('A sala foi encerrada.'); }
-    });
-  });
+  NET.host = false; NET.code = code; NET.quit = false; let done = 0, noRoom = 0, stopRelay = null; const t0 = Date.now(), noP2P = /[?&]relay/.test(location.search);
+  const peer = NET.peer = window.Peer && !noP2P ? new Peer() : null;
+  const relay = () => { if (!done && !stopRelay && !NET.quit) stopRelay = Relay.join(code, win); };
+  const clean = () => { clearInterval(iv); if (stopRelay) stopRelay(); };
+  const rt = setTimeout(relay, peer ? 3500 : 0);
+  const iv = setInterval(() => { if (NET.quit) { done = 1; clearTimeout(rt); clean(); return; } if (Date.now() - t0 > (noRoom ? 11000 : 22000)) { done = 1; clean(); if (peer) peer.destroy(); if (!retry()) { NET.quit = true; fail(noRoom ? 'Não existe sala aberta com esse código.' : 'Não consegui conectar. Confira o código e se a sala está aberta.'); } } }, 300);
+  const retry = () => { if (!V.on || NET.tries++ >= 5) return false; toast('Conexão caiu. Tentando voltar...'); setTimeout(() => { if (!NET.quit) join(code, profile, fail); }, 1500); return true; };
+  function win(c) {
+    if (done) { c.close(); return; } done = 1; c.used = true; clearTimeout(rt); clean(); if (c.relay && peer) peer.destroy();
+    NET.conn = c; let last = Date.now(), shut = 0;
+    c.on('data', m => { last = Date.now(); if (m && m.t === 'welcome') NET.tries = 0; if (m && m.t === 'ping') send(c, m); else if (m && m.t === 'no') { NET.quit = true; c.close(); if (peer) peer.destroy(); fail(m.why); } else if (m) onMsg(m); });
+    const down = () => { if (shut) return; shut = 1; clearInterval(w); if (NET.quit || NET.conn !== c) return; if (peer) peer.destroy(); if (!retry()) { NET.quit = true; fail('A conexão com a sala caiu. Entre de novo com o mesmo código.'); } };
+    c.on('close', down); c.on('error', down); const w = setInterval(() => { if (Date.now() - last > 15000) { c.close(); down(); } }, 3000);
+    send(c, { t: 'hello', token: token(), ...profile });
+  }
+  if (peer) {
+    peer.on('error', e => { console.warn('peer', e.type); if (e.type === 'peer-unavailable') noRoom = 1; if (!done) relay(); });
+    peer.on('open', () => { const c = peer.connect(PREFIX + code, { reliable: true }); c.on('open', () => win(c)); });
+  }
 }
-function leave() { NET.quit = true; clearTimeout(htimer); clearTimeout(btimer); clearInterval(NET.beat); if (NET.peer) NET.peer.destroy(); NET.peer = NET.conn = null; NET.host = false; ROOM = S = null; }
+function leave() { NET.quit = true; clearTimeout(htimer); clearTimeout(btimer); clearInterval(NET.beat); if (ROOM) for (const p of ROOM.ps) if (p.conn) { const c = p.conn; p.conn = null; c.close(); } if (NET.conn && NET.conn.relay) NET.conn.close(); const re = NET.relayEnd; NET.relayEnd = null; if (re) setTimeout(re, 800); if (NET.peer) NET.peer.destroy(); NET.peer = NET.conn = null; NET.host = false; ROOM = S = null; }

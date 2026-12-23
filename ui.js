@@ -18,12 +18,12 @@ const busy = b => { for (const i of ['bCreate', 'bJoin', 'bSolo']) $(i).disabled
 function backToTitle(why) { leave(); V.on = false; V.phase = 'idle'; V.shot = null; busy(false); show('title'); $('tErr').textContent = why || ''; }
 $('bSolo').onclick = () => { if (!ready()) return; NET.quit = false; openRoom(PROF); NET.code = ''; addBot(); addBot(); };
 $('bCreate').onclick = () => {
-  if (!ready()) return; if (!window.Peer) { $('tErr').textContent = 'Sem internet para abrir a sala. Recarregue a página.'; return; }
+  if (!ready()) return; if (!window.Peer && !window.mqtt) { $('tErr').textContent = 'Sem internet para abrir a sala. Recarregue a página.'; return; }
   busy(true); NET.quit = false; openRoom(PROF); hostNet(() => { busy(false); lobbyCast(); }, () => backToTitle('Não consegui abrir a sala. Tente de novo em instantes.'));
 };
 $('bJoin').onclick = () => {
   if (!ready()) return; const c = $('code').value.trim().toUpperCase(); if (!/^[A-Z]{5}$/.test(c)) { $('tErr').textContent = 'O código tem 5 letras.'; $('code').focus(); return; }
-  if (!window.Peer) { $('tErr').textContent = 'Sem internet. Recarregue a página.'; return; } busy(true); $('tErr').textContent = 'Entrando...'; join(c, PROF, backToTitle);
+  if (!window.Peer && !window.mqtt) { $('tErr').textContent = 'Sem internet. Recarregue a página.'; return; } busy(true); $('tErr').textContent = 'Entrando... pode levar uns 10 segundos.'; join(c, PROF, backToTitle);
 };
 for (const i of ['nm', 'code']) $(i).onkeydown = e => { if (e.key === 'Enter') ($('code').value ? $('bJoin') : $('bCreate')).click(); };
 
@@ -51,7 +51,7 @@ $('plist').onclick = e => { const id = +e.target.dataset.id; if (!id) return; co
 $('bBot').onclick = addBot; $('bStart').onclick = () => { if (!S && ROOM.ps.length > 1) hostStart(); };
 $('mapSel').onchange = e => { ROOM.theme = e.target.value; lobbyCast(); };
 $('bLeave').onclick = () => backToTitle('');
-$('bCopy').onclick = async () => { const u = location.href.split('#')[0] + '#' + NET.code; try { await navigator.clipboard.writeText(u); toast('Link copiado'); } catch { prompt('Copie o link:', u); } };
+$('bCopy').onclick = async () => { const u = location.origin + location.pathname + '#' + NET.code; try { await navigator.clipboard.writeText(u); toast('Link copiado'); } catch { prompt('Copie o link:', u); } };
 
 /* partida */
 function uiPlay() { show(null); const h = $('help'); h.hidden = false; setTimeout(() => { h.hidden = true; }, 60000); }
