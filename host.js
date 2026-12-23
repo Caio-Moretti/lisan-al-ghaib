@@ -120,6 +120,8 @@ function checkOver() {
 }
 function nextTurn() {
   if (!S || checkOver()) return;
+  // Se o tempo acabou no meio de um pulo, termina a queda.
+  for (const q of S.ps) if (!q.dead && isAir(S.ter, q)) { q.y = S.ter.topAt(q.x, Math.max(0, Math.floor(q.y))); if (q.y > WATER) { q.dead = 1; q.hp = 0; cast({ t: 'ev', evs: [{ k: 'splash', x: q.x }, { k: 'die', id: q.id, how: 'queda' }] }); return after(1500, nextTurn); } }
   let i = S.idx, wrap = S.round === 0;
   do { i++; if (i >= S.ps.length) { i = 0; wrap = true; } } while (S.ps[i].dead);
   if (wrap && !S.wrapped) {
@@ -149,7 +151,7 @@ function fire(p, k, ang, pow) {
   return true;
 }
 function haunt(g, what, x) {
-  if (!g.dead || !g.boo || S.phase !== 'aim') return; const c = cur(); g.boo = 0; const m = { t: 'haunt', id: g.id, what };
+  if (!g.dead || !g.boo || S.phase !== 'aim') return; const c = cur(); g.boo = 0; const m = { t: 'haunt', id: g.id, what, bot: g.bot };
   if (what === 'wind') { S.wind = r1((S.wind > 0 ? -1 : 1) * rnd(3.5, 6)); m.wind = S.wind; }
   else if (what === 'curse') { c.haunt = 1; m.target = c.id; }
   else { x = clamp(Math.round(x) || 0, 30, W - 30); if (Math.abs(x - c.x) < 45) x += x < c.x ? -45 : 45; const y = S.ter.topAt(x, 0); if (y < WATER) S.items.push({ id: itemId++, k: 'trap', x, y }); m.items = S.items; }
@@ -162,6 +164,7 @@ function hostRecv(id, m) {
   if (m.t === 'set' && !S) { const c = cleanProfile(m); c.col = freeCol(c.col, id); Object.assign(r, c); lobbyCast(); return; }
   if (m.t === 'emo') { cast({ t: 'emo', id, i: num(m.i, 0, 7) | 0 }); return; }
   if (!S) return; const p = S.ps.find(q => q.id === id); if (!p) return;
+  if (m.t === 'gm') { if (p.dead) cast({ t: 'gm', id, x: num(m.x, 0, W), y: num(m.y, -250, H) }); return; }
   if (m.t === 'haunt') { haunt(p, ['wind', 'curse', 'trap'].includes(m.what) ? m.what : 'curse', num(m.x, 0, W)); return; }
   if (S.phase !== 'aim' || cur() !== p || p.dead) return;
   if (m.t === 'mv' || m.t === 'fire') { p.x = num(m.x, 16, W - 16); p.y = num(m.y, 0, H + 60); p.ang = num(m.ang, -4, 7); }

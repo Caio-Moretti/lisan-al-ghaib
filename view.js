@@ -114,7 +114,7 @@ function onMsg(m) {
     case 'turn': {
       finishShot(); V.phase = 'aim'; V.turn = m.id; V.wind = m.wind; V.round = m.round; V.end = performance.now() + m.secs * 1000; V.pan = 0; V.look = null; V.haunt = null;
       syncPs(m.ps); syncItems(m.items); const p = byId(m.id); V.charge = 0; V.pow = 0;
-      if (m.id === NET.me) { V.ang = p.ang; if (!m.again) V.walk = CLS[p.cls].walk; const c = CLS[p.cls].sk; if (V.sel === 3 ? !p.sp : (p.cd[V.sel] || c[V.sel].cast || m.again)) V.sel = 0; if (!m.again) { banner('Sua vez!'); sfx('turn'); } }
+      if (m.id === NET.me) { if (!m.again) p.vyy = p.vxx = 0; V.ang = p.ang; if (!m.again) V.walk = CLS[p.cls].walk; const c = CLS[p.cls].sk; if (V.sel === 3 ? !p.sp : (p.cd[V.sel] || c[V.sel].cast || m.again)) V.sel = 0; if (!m.again) { banner('Sua vez!'); sfx('turn'); } }
       else if (!m.again) banner('Vez de ' + p.name);
       hud(); break;
     }
@@ -128,17 +128,18 @@ function onMsg(m) {
       hud(); break;
     }
     case 'haunt': {
-      const g = byId(m.id); if (g) { g.boo = 0; g.scare = 1.6; const c = byId(V.turn); if (c) { g.gx = c.x - 90; g.gy = c.y - 130; } }
+      const g = byId(m.id); if (g) { g.boo = 0; g.scare = 1.6; const c = byId(V.turn); if (c && m.bot) { g.gtx = c.x - 90; g.gty = c.y - 130; } }
       if (m.what === 'wind') { V.wind = m.wind; banner(g.name + ' mudou o vento'); } else if (m.what === 'curse') { byId(m.target).haunt = 1; banner(g.name + ' assombrou a mira'); } else { syncItems(m.items); banner(g.name + ' largou uma armadilha'); }
       sfx('ghost'); hud(); break;
     }
+    case 'gm': { const p = byId(m.id); if (p && m.id !== NET.me) { p.gtx = m.x; p.gty = m.y; } break; }
     case 'emo': V.says[m.id] = { s: EMO[m.i], t: 2.6 }; break;
     case 'over': finishShot(); V.phase = 'over'; uiOver(m); break;
   }
 }
 function startView(m) {
   const th = m.map.theme; V.theme = th; V.ter = new Terrain(m.map); V.tc = paintTerrain(V.ter, THEMES[th]); for (const c of m.cr) carveView(...c);
-  Object.assign(V, { on: true, ps: [], items: [], phase: 'wait', shot: null, parts: [], txt: [], says: {}, turn: -1, sel: 0, last: 0, zoom: 1, pan: 0 }); syncPs(m.ps); syncItems(m.items);
+  Object.assign(V, { on: true, gcam: 0, gl: '', ps: [], items: [], phase: 'wait', shot: null, parts: [], txt: [], says: {}, turn: -1, sel: 0, last: 0, zoom: 1, pan: 0 }); syncPs(m.ps); syncItems(m.items);
   V.cam.x = W / 2; V.cam.y = 560; uiPlay(); if (!m.cr.length) banner(THEMES[th].nome); hud();
 }
 
@@ -167,12 +168,20 @@ function update(dt) {
   }
   if (myTurn()) {
     const p = me(); p.tx = undefined; p.ang = V.ang; const dir = (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0);
-    if (p.vyy === undefined) p.vyy = 0;
-    if (p.vyy || isAir(V.ter, p)) { p.vyy += 720 * dt; let d = p.vyy * dt; while (d-- > 0) { if (V.ter.foot(p.x, p.y + 1)) { p.vyy = 0; break; } p.y++; } sendMv(); if (p.y > WATER + 12) { sendMv(1); V.phase = 'wait'; p.vyy = 0; } }
-    else if (dir && V.walk > 0 && !V.charge) { V.wa = (V.wa || 0) + 105 * dt; while (V.wa >= 1 && V.walk > 0) { V.wa--; const r = walkStep(V.ter, p, dir); if (!r) { V.wa = 0; break; } V.walk--; p.mov = 1; if (r === 2) { p.vyy = 1; break; } } V.pan = 0; if (Math.cos(V.ang) * dir < 0 && !V.mouse) V.ang = Math.PI - V.ang; }
+    if (p.vyy === undefined) p.vyy = 0; if (V.sx !== undefined && !dir && !p.vyy && !drag) aimAt(); p.ang = V.ang;
+    if (p.vyy || isAir(V.ter, p)) { if (airStep(V.ter, p, dt, dir)) puff(8, p.x, p.y, { s: 50, r: 5, c: ['#fff8', `rgb(${THEMES[V.theme].b})`], l: .4 }); sendMv(); if (p.y > WATER + 12) { sendMv(1); V.phase = 'wait'; p.vyy = 0; } }
+    else if (keys[' '] && V.walk > 0 && !V.charge) { V.walk = Math.max(0, V.walk - JUMPCOST); p.vyy = -JUMP; p.vxx = dir * JUMPX; p.ax = p.ay = 0; V.pan = 0; keys[' '] = 0; }
+    else if (dir && V.walk > 0 && !V.charge) { V.wa = (V.wa || 0) + 105 * dt; while (V.wa >= 1 && V.walk > 0) { V.wa--; const r = walkStep(V.ter, p, dir); if (!r) { V.wa = 0; break; } V.walk--; p.mov = 1; if (r === 2) { p.vyy = 1; break; } } V.pan = 0; if (Math.cos(V.ang) * dir < 0) V.ang = Math.PI - V.ang; }
     mvT += dt; if (mvT > .08) { mvT = 0; sendMv(); }
     if (V.charge) { V.ct += dt; const u = V.ct / 1.7 % 2; V.pow = Math.max(3, 100 * (u < 1 ? u : 2 - u)); if (performance.now() > V.end) fireNow(); }
   }
+  const gh = V.on && me(); if (V.gcam > 0) V.gcam -= dt;
+  if (gh && gh.dead && gh.gx !== undefined && V.phase !== 'over') {
+    const dx = (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0), dy = (keys.s || keys.arrowdown ? 1 : 0) - (keys.w || keys.arrowup ? 1 : 0), k = 1 - Math.pow(.004, dt);
+    gh.gvx = (gh.gvx || 0) + (dx * 430 - (gh.gvx || 0)) * k; gh.gvy = (gh.gvy || 0) + (dy * 430 - (gh.gvy || 0)) * k; gh.gx = clamp(gh.gx + gh.gvx * dt, 0, W); gh.gy = clamp(gh.gy + gh.gvy * dt, -250, H - 70);
+    if (dx) gh.gf = dx < 0; if (dx || dy) { V.gcam = 2; V.pan = 0; } V.gt = (V.gt || 0) + dt; const s = Math.round(gh.gx) + ',' + Math.round(gh.gy); if (V.gt > .12 && s !== V.gl) { V.gt = 0; V.gl = s; toHost({ t: 'gm', x: Math.round(gh.gx), y: Math.round(gh.gy) }); }
+  }
+  for (const p of V.ps) if (p.dead && p.gtx !== undefined) { const k = Math.min(1, dt * 9); if (Math.abs(p.gtx - p.gx) > 2) p.gf = p.gtx < p.gx; p.gx += (p.gtx - p.gx) * k; p.gy += (p.gty - p.gy) * k; }
   for (const a of V.parts) { a.t += dt; if (!a.ring && !a.mark) { a.vy += a.g * dt; a.x += a.vx * dt; a.y += a.vy * dt; a.vx *= 1 - dt * 1.5; a.r += a.grow * dt; } } V.parts = V.parts.filter(a => a.t < a.l);
   for (const t of V.txt) { t.t += dt; t.y -= 34 * dt; } V.txt = V.txt.filter(t => t.t < 1.5);
   for (const k in V.says) if ((V.says[k].t -= dt) <= 0) delete V.says[k];
@@ -183,7 +192,8 @@ function update(dt) {
     if (s.m.dr) { const u = clamp(s.t / s.m.dr.dur, 0, 1); tx = (s.m.dr.dir > 0 ? u : 1 - u) * W; ty = 430; z = base * .8; }
     else if (lv.length) { tx = ty = 0; for (const r of lv) { const a = at(r, s.t); tx += a[0] / lv.length; ty += a[1] / lv.length; } V.look = [tx, ty]; }
     else { const mv = s.m.tk.find(k => s.t >= k.t0 && s.t < k.t1); if (mv) { const p = byId(mv.id); V.look = [p.x, p.y - 60]; } if (V.look) [tx, ty] = V.look; }
-  } else if (!V.pan && V.on) { const p = byId(V.turn); if (p) { tx = p.x + Math.cos(p.ang) * 200; ty = p.y - 130 - Math.max(0, Math.sin(p.ang)) * 60; } }
+  } else if (!V.pan && V.on) { const p = byId(V.turn); if (p) { tx = p.x + (p.id === NET.me ? 0 : Math.cos(p.ang) * 200); ty = p.y - 130; } }
+  if (V.on && V.gcam > 0 && me() && me().dead) { tx = me().gx; ty = me().gy; }
   if (!V.on) { tx = W / 2 + Math.sin(V.time * .1) * 300; ty = 520; }
   const k = V.pan ? 1 : 1 - Math.pow(s ? .002 : .01, dt), hw = vw / 2 / z, hh = vh / 2 / z; V.cam.z += (z - V.cam.z) * Math.min(1, dt * 6);
   V.cam.x += (tx - V.cam.x) * k; V.cam.y += (ty - V.cam.y) * k;
@@ -233,7 +243,7 @@ function drawPlayer(g, p) {
   if (act) { const y = top - 30 + Math.sin(V.time * 5) * 4; g.fillStyle = COLS[p.col]; g.strokeStyle = INK; g.lineWidth = 3; g.beginPath(); g.moveTo(p.x - 11, y); g.lineTo(p.x + 11, y); g.lineTo(p.x, y + 13); g.closePath(); g.fill(); g.stroke(); }
 }
 function drawGhost(g, p) {
-  if (p.gx === undefined) return; const c = V.phase === 'aim' && p.scare > 0 ? 1 : .72; g.globalAlpha = c; const y = p.gy + Math.sin(V.time * 2 + p.id) * 9; sprite(g, 'fantasma', p.gx, y, p.scare > 0 ? 82 : 58); g.globalAlpha = 1; outlined(g, p.name, p.gx, y - 38, 14, '#d5ecf0', 4);
+  if (p.gx === undefined) return; const c = V.phase === 'aim' && p.scare > 0 ? 1 : .72; g.globalAlpha = c; const y = p.gy + Math.sin(V.time * 2 + p.id) * 9; sprite(g, 'fantasma', p.gx, y, p.scare > 0 ? 82 : 58, 0, p.gf); g.globalAlpha = 1; outlined(g, p.name, p.gx, y - 38, 14, '#d5ecf0', 4);
 }
 function drawAim(g, p) {
   const sk = V.sel === 3 ? SPECIALS[p.sp] : CLS[p.cls].sk[V.sel]; if (!sk || sk.cast) return; const pw = V.charge ? V.pow : (V.last || 60), v = pw / 100 * VMAX, m = muzzle(p, V.ang); let x = m.x, y = m.y, vx = Math.cos(V.ang) * v, vy = -Math.sin(V.ang) * v;

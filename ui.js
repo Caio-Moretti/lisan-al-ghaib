@@ -54,7 +54,8 @@ $('bLeave').onclick = () => backToTitle('');
 $('bCopy').onclick = async () => { const u = location.origin + location.pathname + '#' + NET.code; try { await navigator.clipboard.writeText(u); toast('Link copiado'); } catch { prompt('Copie o link:', u); } };
 
 /* partida */
-function uiPlay() { show(null); const h = $('help'); h.hidden = false; setTimeout(() => { h.hidden = true; }, 60000); }
+const HELP = $('help').textContent;
+function uiPlay() { show(null); const h = $('help'); h.hidden = false; h.textContent = HELP; setTimeout(() => { h.hidden = true; }, 60000); }
 $('emotes').innerHTML = EMO.map((e, i) => `<button data-i="${i}">${e}</button>`).join(''); $('emotes').onclick = e => { if (e.target.dataset.i) toHost({ t: 'emo', i: +e.target.dataset.i }); };
 $('ghostbar').innerHTML = '<span>Assombre os vivos:</span><button class="btn" data-w="wind">Virar o vento</button><button class="btn" data-w="curse">Tremer a mira</button><button class="btn" data-w="trap">Largar armadilha</button>';
 $('ghostbar').onclick = e => { const w = e.target.dataset.w; if (!w) return; if (w === 'trap') { V.haunt = 'trap'; toast('Clique no mapa onde a armadilha vai cair'); } else toHost({ t: 'haunt', what: w }); };
@@ -74,6 +75,7 @@ function hud() {
     $('bottom').hidden = !!m.dead; $('ghostbar').hidden = !(m.dead && m.boo && V.phase === 'aim');
   }
   $('bottom').classList.toggle('off', !myTurn());
+  if (m && m.dead) { $('help').hidden = false; $('help').textContent = 'Você é um fantasma: voe com W A S D ou as setas'; }
 }
 const wc = $('windc').getContext('2d'); let ht = 0;
 function hudTick() {
@@ -95,20 +97,21 @@ $('bAgain').onclick = () => { $('over').hidden = true; V.phase = 'idle'; cast({ 
 const toWorld = (x, y) => [(x - innerWidth / 2) / V.cam.z + V.cam.x, (y - innerHeight / 2) / V.cam.z + V.cam.y];
 let drag = null;
 cv.addEventListener('pointerdown', e => {
-  audio(); if (!V.on) return; if (document.activeElement) document.activeElement.blur(); [V.mx, V.my] = toWorld(e.clientX, e.clientY);
+  audio(); V.sx = e.clientX; V.sy = e.clientY; if (!V.on) return; if (document.activeElement) document.activeElement.blur(); [V.mx, V.my] = toWorld(e.clientX, e.clientY);
   if (e.button === 2 || e.button === 1) { drag = [e.clientX, e.clientY]; cv.setPointerCapture(e.pointerId); return; } if (e.button) return;
   if (V.haunt === 'trap') { V.haunt = null; toHost({ t: 'haunt', what: 'trap', x: V.mx }); return; }
   if (myTurn() && !me().vyy) { aimAt(); V.charge = 1; V.ct = 0; V.pow = 3; cv.setPointerCapture(e.pointerId); }
 });
-function aimAt() { const p = me(); V.ang = Math.atan2(-(V.my - (p.y - CLS[p.cls].cy)), V.mx - p.x); V.mouse = 1; }
+function aimAt() { const p = me(); [V.mx, V.my] = toWorld(V.sx, V.sy); V.ang = Math.atan2(-(V.my - (p.y - CLS[p.cls].cy)), V.mx - p.x); }
 cv.addEventListener('pointermove', e => {
+  V.sx = e.clientX; V.sy = e.clientY;
   if (!V.on) return; if (drag) { V.cam.x -= (e.clientX - drag[0]) / V.cam.z; V.cam.y -= (e.clientY - drag[1]) / V.cam.z; drag = [e.clientX, e.clientY]; V.pan = 1; }
   [V.mx, V.my] = toWorld(e.clientX, e.clientY); if (myTurn() && !drag) aimAt();
 });
 cv.addEventListener('pointerup', e => { if (e.button === 0) fireNow(); drag = null; }); cv.addEventListener('pointercancel', () => { drag = null; V.charge = 0; });
 cv.addEventListener('contextmenu', e => e.preventDefault()); cv.addEventListener('wheel', e => { e.preventDefault(); V.zoom = clamp(V.zoom * (e.deltaY < 0 ? 1.1 : .9), .5, 1.7); }, { passive: false });
 addEventListener('keydown', e => {
-  if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || !V.on || e.ctrlKey || e.metaKey) return; const k = e.key.toLowerCase(); keys[k] = 1; if (k === 'a' || k === 'd') V.mouse = 0;
+  if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || !V.on || e.ctrlKey || e.metaKey) return; const k = e.key.toLowerCase(); if (k === ' ') { e.preventDefault(); if (document.activeElement) document.activeElement.blur(); if (e.repeat) return; } keys[k] = 1;
   if (k >= '1' && k <= '4') choose(+k - 1); if (k === 'escape') { V.charge = 0; V.haunt = null; } if (k.startsWith('arrow')) e.preventDefault();
 });
 addEventListener('keyup', e => { keys[e.key.toLowerCase()] = 0; }); addEventListener('blur', () => { for (const k in keys) keys[k] = 0; V.charge = 0; });

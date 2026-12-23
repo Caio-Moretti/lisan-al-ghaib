@@ -69,6 +69,22 @@ function walkStep(ter, p, dir) {
   let d = 0; while (!ter.foot(nx, ny + 1) && d < 5) { ny++; d++; }
   p.x = nx; p.y = ny; return d >= 5 ? 2 : 1;
 }
+// Pulo: um quadro no ar para quem está jogando. Devolve true quando pousa.
+const JUMP = 345, JUMPX = 135, JUMPCOST = 50;
+function airStep(ter, p, dt, dir) {
+  if (!p.vxx && dir) p.vxx = dir * JUMPX * .8;
+  p.vyy += 720 * dt; p.ax = (p.ax || 0) + (p.vxx || 0) * dt; p.ay = (p.ay || 0) + p.vyy * dt;
+  while (Math.abs(p.ax) >= 1) {
+    const s = Math.sign(p.ax), nx = p.x + s; p.ax -= s; let c = 0; while (c <= 6 && ter.foot(nx, p.y - c)) c++;
+    if (c > 6 || nx < 16 || nx > W - 16 || ter.solid(nx + s * 9, p.y - 22)) { p.vxx = 0; p.ax = 0; break; } p.x = nx; p.y -= c;
+  }
+  while (Math.abs(p.ay) >= 1) {
+    const s = Math.sign(p.ay); p.ay -= s;
+    if (s < 0) { if (ter.solid(p.x, p.y - 47)) { p.vyy = 0; p.ay = 0; break; } p.y--; }
+    else if (ter.foot(p.x, p.y + 1)) { p.vyy = p.vxx = p.ax = p.ay = 0; return true; } else p.y++;
+  }
+  return false;
+}
 const muzzle = (p, a) => { const c = CLS[p.cls]; return { x: p.x + Math.cos(a) * 34, y: p.y - c.cy - Math.sin(a) * 34 }; };
 const isAir = (t, q) => !t.foot(q.x, q.y + 1);
 
