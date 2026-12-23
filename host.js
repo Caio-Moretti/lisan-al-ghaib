@@ -78,15 +78,15 @@ function dropped(p) {
 }
 
 const cur = () => S.ps[S.idx];
-const pub = () => S.ps.map(p => ({ id: p.id, name: p.name, cls: p.cls, col: p.col, hat: p.hat, x: p.x, y: p.y, ang: p.ang, hp: p.hp, mhp: p.mhp, sh: p.sh, poi: p.poi, cd: p.cd, sp: p.sp, dead: p.dead, haunt: p.haunt, boo: p.boo }));
+const pub = () => S.ps.map(p => ({ id: p.id, name: p.name, cls: p.cls, col: p.col, hat: p.hat, x: p.x, y: p.y, ang: p.ang, hp: p.hp, mhp: p.mhp, sh: p.sh, poi: p.poi, cd: p.cd, sp: p.sp, dead: p.dead, boo: p.boo }));
 
 function hostStart() {
   const theme = ROOM.theme === 'sorteio' ? pick(Object.keys(THEMES)) : ROOM.theme, map = makeMap(theme);
-  S = { map, ter: new Terrain(map), cr: [], items: [], wind: 0, round: 0, idx: -1, phase: 'intro', t0: Date.now() };
+  S = { map, ter: new Terrain(map), cr: [], items: [], rocks: [], wind: 0, round: 0, idx: -1, phase: 'intro', t0: Date.now() };
   const n = ROOM.ps.length, slots = Array.from({ length: n }, (_, i) => i).sort(() => Math.random() - .5);
   S.ps = ROOM.ps.map((r, i) => {
     const x = Math.round((slots[i] + .5) / n * (W - 160) + 80 + rnd(-40, 40)), i4 = x >> 2, y = S.ter.topAt(x, Math.min(map.hs[i4 - 2], map.hs[i4], map.hs[i4 + 2]) - 6), c = CLS[r.cls];
-    return { id: r.id, name: r.name, cls: r.cls, col: r.col, hat: r.hat, bot: r.bot || r.off ? 1 : 0, x, y, ang: x < W / 2 ? .8 : Math.PI - .8, hp: c.hp, mhp: c.hp, sh: 0, poi: 0, cd: [0, 0, 0], sp: null, dead: 0, haunt: 0, boo: 0 };
+    return { id: r.id, name: r.name, cls: r.cls, col: r.col, hat: r.hat, bot: r.bot || r.off ? 1 : 0, x, y, ang: x < W / 2 ? .8 : Math.PI - .8, hp: c.hp, mhp: c.hp, sh: 0, poi: 0, cd: [0, 0, 0], sp: null, dead: 0, boo: 0 };
   }).sort(() => Math.random() - .5);
   dropItems(2);
   cast({ t: 'start', map, cr: [], ps: pub(), items: S.items });
@@ -106,11 +106,11 @@ function collect(p) {
     S.items.splice(S.items.indexOf(it), 1);
     if (it.k === 'heal') { const v = Math.min(45, p.mhp - p.hp); p.hp += v; evs.push({ k: 'heal', id: p.id, v, hp: p.hp }); }
     else if (it.k === 'arm') { p.sp = pick(Object.keys(SPECIALS)); evs.push({ k: 'arm', id: p.id, sp: p.sp }); }
-    else { const a = Math.min(p.sh, 25); p.sh -= a; p.hp = Math.max(0, p.hp - 25 + a); evs.push({ k: 'trap', id: p.id, x: it.x, y: it.y, v: 25 - a, hp: p.hp, sh: p.sh }); if (!p.hp) { p.dead = 1; p.haunt = 0; evs.push({ k: 'die', id: p.id }); } }
+    else { const a = Math.min(p.sh, 25); p.sh -= a; p.hp = Math.max(0, p.hp - 25 + a); evs.push({ k: 'trap', id: p.id, x: it.x, y: it.y, v: 25 - a, hp: p.hp, sh: p.sh }); if (!p.hp) { p.dead = 1; evs.push({ k: 'die', id: p.id }); } }
   }
   return evs;
 }
-function turnMsg(again) { return { t: 'turn', id: cur().id, again, wind: S.wind, round: S.round, secs: Math.max(1, (S.end - Date.now()) / 1000), ps: pub(), items: S.items, dragon: (Date.now() - S.t0) / 60000 > DRAGON_MIN }; }
+function turnMsg(again) { return { t: 'turn', id: cur().id, again, wind: S.wind, round: S.round, secs: Math.max(1, (S.end - Date.now()) / 1000), ps: pub(), items: S.items, rocks: S.rocks, dragon: (Date.now() - S.t0) / 60000 > DRAGON_MIN }; }
 function checkOver() {
   const al = S.ps.filter(p => !p.dead); if (al.length > 1) return false;
   clearTimeout(htimer); clearTimeout(btimer); const w = al[0], r = w && ROOM.ps.find(p => p.id === w.id); if (r) r.wins++;
@@ -138,22 +138,21 @@ function nextTurn() {
 function beginAim(secs, again) {
   S.phase = 'aim'; S.end = Date.now() + secs * 1000; cast(turnMsg(again)); after(secs * 1000 + 1200, nextTurn);
   if (cur().bot) botSoon();
-  for (const g of S.ps) if (g.dead && g.bot && g.boo && Math.random() < .3) setTimeout(() => { if (S && S.phase === 'aim') haunt(g, pick(['wind', 'curse', 'trap']), cur().x + rnd(-90, 90)); }, rnd(400, 1100));
+  for (const g of S.ps) if (g.dead && g.bot && g.boo && Math.random() < .3) setTimeout(() => { if (S && S.phase === 'aim') { const v = pick(S.ps.filter(q => !q.dead)); haunt(g, pick(['wind', 'rock', 'rock', 'trap']), v.x + rnd(-60, 60), v.y - 280); } }, rnd(400, 1100));
 }
 function play(rec, extra, then) { cast({ t: 'shot', ...extra, ...rec, ps: pub(), items: S.items }); after(rec.dur * 1000 + 1300, then); }
 function fire(p, k, ang, pow) {
   const sk = k === 3 ? SPECIALS[p.sp] : CLS[p.cls].sk[k]; if (!sk || (k < 3 && p.cd[k] > 0)) return false;
   S.phase = 'anim'; if (k === 3) p.sp = null; else p.cd[k] = sk.cd;
-  if (p.haunt) { ang += rnd(.07, .17) * (Math.random() < .5 ? 1 : -1); p.haunt = 0; }
   p.ang = ang; const left = (S.end - Date.now()) / 1000, rec = simulate(S, p, sk, ang, pow);
   for (const q of S.ps) for (const e of collect(q)) { e.t = rec.dur; rec.ev.push(e); }
   play(rec, { by: p.id, sk: k, nome: sk.nome }, () => { if (!S || checkOver()) return; if (sk.free && !p.dead) beginAim(clamp(left, 20, TURN), true); else nextTurn(); });
   return true;
 }
-function haunt(g, what, x) {
+function haunt(g, what, x, y0) {
   if (!g.dead || !g.boo || S.phase !== 'aim') return; const c = cur(); g.boo = 0; const m = { t: 'haunt', id: g.id, what, bot: g.bot };
   if (what === 'wind') { S.wind = r1((S.wind > 0 ? -1 : 1) * rnd(3.5, 6)); m.wind = S.wind; }
-  else if (what === 'curse') { c.haunt = 1; m.target = c.id; }
+  else if (what === 'rock') { S.rocks.push({ x: clamp(Math.round(x) || 0, 0, W), y: clamp(Math.round(y0) || 0, -250, H - 80) }); m.rocks = S.rocks; }
   else { x = clamp(Math.round(x) || 0, 30, W - 30); if (Math.abs(x - c.x) < 45) x += x < c.x ? -45 : 45; const y = S.ter.topAt(x, 0); if (y < WATER) S.items.push({ id: itemId++, k: 'trap', x, y }); m.items = S.items; }
   cast(m);
 }
@@ -165,7 +164,7 @@ function hostRecv(id, m) {
   if (m.t === 'emo') { cast({ t: 'emo', id, i: num(m.i, 0, 7) | 0 }); return; }
   if (!S) return; const p = S.ps.find(q => q.id === id); if (!p) return;
   if (m.t === 'gm') { if (p.dead) cast({ t: 'gm', id, x: num(m.x, 0, W), y: num(m.y, -250, H) }); return; }
-  if (m.t === 'haunt') { haunt(p, ['wind', 'curse', 'trap'].includes(m.what) ? m.what : 'curse', num(m.x, 0, W)); return; }
+  if (m.t === 'haunt') { haunt(p, ['wind', 'rock', 'trap'].includes(m.what) ? m.what : 'wind', num(m.x, 0, W), num(m.y, -250, H)); return; }
   if (S.phase !== 'aim' || cur() !== p || p.dead) return;
   if (m.t === 'mv' || m.t === 'fire') { p.x = num(m.x, -400, W + 400); p.y = num(m.y, 0, H + 60); p.ang = num(m.ang, -4, 7); }
   if (m.t === 'mv') {

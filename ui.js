@@ -57,8 +57,8 @@ $('bCopy').onclick = async () => { const u = location.origin + location.pathname
 const HELP = $('help').textContent;
 function uiPlay() { show(null); const h = $('help'); h.hidden = false; h.textContent = HELP; setTimeout(() => { h.hidden = true; }, 60000); }
 $('emotes').innerHTML = EMO.map((e, i) => `<button data-i="${i}">${e}</button>`).join(''); $('emotes').onclick = e => { if (e.target.dataset.i) toHost({ t: 'emo', i: +e.target.dataset.i }); };
-$('ghostbar').innerHTML = '<span>Assombre os vivos:</span><button class="btn" data-w="wind">Virar o vento</button><button class="btn" data-w="curse">Tremer a mira</button><button class="btn" data-w="trap">Largar armadilha</button>';
-$('ghostbar').onclick = e => { const w = e.target.dataset.w; if (!w) return; if (w === 'trap') { V.haunt = 'trap'; toast('Clique no mapa onde a armadilha vai cair'); } else toHost({ t: 'haunt', what: w }); };
+$('ghostbar').innerHTML = '<span>Assombre os vivos:</span><button class="btn" data-w="wind">Virar o vento</button><button class="btn" data-w="rock">Largar pedra</button><button class="btn" data-w="trap">Largar armadilha</button>';
+$('ghostbar').onclick = e => { const w = e.target.dataset.w; if (!w) return; if (w === 'trap') { V.haunt = 'trap'; toast('Clique no mapa onde a armadilha vai cair'); } else { const g = me(); toHost({ t: 'haunt', what: w, x: g.gx, y: g.gy + 40 }); } };
 $('skills').onclick = e => { const b = e.target.closest('.sk'); if (b) choose(+b.dataset.k); };
 $('bSkip').onclick = () => { if (myTurn()) { V.phase = 'wait'; toHost({ t: 'skip' }); } };
 function choose(k) { if (!myTurn() || V.charge) return; const p = me(), sk = k === 3 ? SPECIALS[p.sp] : CLS[p.cls].sk[k]; if (!sk || (k < 3 && p.cd[k])) return; if (sk.cast) return castNow(k); V.sel = k; hud(); }
@@ -75,7 +75,7 @@ function hud() {
     $('bottom').hidden = !!m.dead; $('ghostbar').hidden = !(m.dead && m.boo && V.phase === 'aim');
   }
   $('bottom').classList.toggle('off', !myTurn());
-  if (m && m.dead) { $('help').hidden = false; $('help').textContent = 'Você é um fantasma: voe com W A S D ou as setas'; }
+  if (m && m.dead) { $('help').hidden = false; $('help').textContent = 'Você é um fantasma: voe com W A S D ou as setas · um poder por rodada'; }
 }
 const wc = $('windc').getContext('2d'); let ht = 0;
 function hudTick() {

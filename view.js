@@ -43,7 +43,7 @@ function sprite(g, n, x, y, s, rot = 0, flip) {
   if (im) { const k = s / Math.max(im.width, im.height); g.drawImage(im, -im.width * k / 2, -im.height * k / 2, im.width * k, im.height * k); }
   else { g.fillStyle = '#e9ae35'; g.strokeStyle = INK; g.lineWidth = 3; g.beginPath(); g.arc(0, 0, s / 3, 0, 7); g.fill(); g.stroke(); } g.restore();
 }
-const PIMG = { ember: 'fire', meteor: 'fire', dfire: 'fire' }, PSIZE = { axe: 36, hammer: 58, fire: 36, meteor: 42, dfire: 44, ember: 24, dagger: 34, poison: 32, boulder: 62, cow: 60, egg: 38, tele: 30, mark: 30 };
+const PIMG = { ember: 'fire', meteor: 'fire', dfire: 'fire', rock: 'boulder' }, PSIZE = { axe: 36, hammer: 58, fire: 36, meteor: 42, dfire: 44, ember: 24, dagger: 34, poison: 32, boulder: 62, cow: 60, egg: 38, tele: 30, mark: 30, rock: 44 };
 
 /* ---------- terreno visível ---------- */
 function paintTerrain(ter, th) {
@@ -113,7 +113,7 @@ function onMsg(m) {
     case 'start': startView(m); break;
     case 'turn': {
       finishShot(); V.phase = 'aim'; V.turn = m.id; V.wind = m.wind; V.round = m.round; V.end = performance.now() + m.secs * 1000; V.pan = 0; V.look = null; V.haunt = null;
-      syncPs(m.ps); syncItems(m.items); const p = byId(m.id); V.charge = 0; V.pow = 0;
+      syncPs(m.ps); syncItems(m.items); V.rocks = m.rocks || []; const p = byId(m.id); V.charge = 0; V.pow = 0;
       if (m.id === NET.me) { if (!m.again) p.vyy = p.vxx = 0; V.ang = p.ang; if (!m.again) V.walk = CLS[p.cls].walk; const c = CLS[p.cls].sk; if (V.sel === 3 ? !p.sp : (p.cd[V.sel] || c[V.sel].cast || m.again)) V.sel = 0; if (!m.again) { banner('Sua vez!'); sfx('turn'); } }
       else if (!m.again) banner('Vez de ' + p.name);
       hud(); break;
@@ -122,14 +122,14 @@ function onMsg(m) {
     case 'ev': m.evs.forEach(apply); if (m.items) syncItems(m.items); if (m.trap) V.walk = 0; hud(); break;
     case 'shot': {
       finishShot(); for (const p of V.ps) if (p.tx !== undefined) { p.x = p.tx; p.y = p.ty; p.tx = undefined; }
-      V.phase = 'anim'; V.charge = 0; V.shot = { m, t0: performance.now(), t: 0, ei: 0 }; V.pan = 0;
+      V.phase = 'anim'; V.rocks = []; V.charge = 0; V.shot = { m, t0: performance.now(), t: 0, ei: 0 }; V.pan = 0;
       if (m.dr) { banner('O dragão ataca todo mundo!'); sfx('dragon'); }
       else { const p = byId(m.by); p.atk = .5; if (m.ang !== undefined) p.ang = m.ang; if (m.sk) banner(m.nome); sfx('fire'); }
       hud(); break;
     }
     case 'haunt': {
       const g = byId(m.id); if (g) { g.boo = 0; g.scare = 1.6; const c = byId(V.turn); if (c && m.bot) { g.gtx = c.x - 90; g.gty = c.y - 130; } }
-      if (m.what === 'wind') { V.wind = m.wind; banner(g.name + ' mudou o vento'); } else if (m.what === 'curse') { byId(m.target).haunt = 1; banner(g.name + ' assombrou a mira'); } else { syncItems(m.items); banner(g.name + ' largou uma armadilha'); }
+      if (m.what === 'wind') { V.wind = m.wind; banner(g.name + ' mudou o vento'); } else if (m.what === 'rock') { V.rocks = m.rocks; banner(g.name + ' deixou uma pedra no ar'); } else { syncItems(m.items); banner(g.name + ' largou uma armadilha'); }
       sfx('ghost'); hud(); break;
     }
     case 'gm': { const p = byId(m.id); if (p && m.id !== NET.me) { p.gtx = m.x; p.gty = m.y; } break; }
@@ -139,7 +139,7 @@ function onMsg(m) {
 }
 function startView(m) {
   const th = m.map.theme; V.theme = th; V.ter = new Terrain(m.map); V.tc = paintTerrain(V.ter, THEMES[th]); for (const c of m.cr) carveView(...c);
-  Object.assign(V, { on: true, gcam: 0, gl: '', ps: [], items: [], phase: 'wait', shot: null, parts: [], txt: [], says: {}, turn: -1, sel: 0, last: 0, zoom: 1, pan: 0 }); syncPs(m.ps); syncItems(m.items);
+  Object.assign(V, { on: true, gcam: 0, gl: '', rocks: [], ps: [], items: [], phase: 'wait', shot: null, parts: [], txt: [], says: {}, turn: -1, sel: 0, last: 0, zoom: 1, pan: 0 }); syncPs(m.ps); syncItems(m.items);
   V.cam.x = W / 2; V.cam.y = 560; uiPlay(); if (!m.cr.length) banner(THEMES[th].nome); hud();
 }
 
@@ -213,6 +213,7 @@ function draw() {
   if (!V.on) { drawTitle(g); return; }
   for (const i of V.items) { const s = i.k === 'trap' ? 44 : 46; sprite(g, i.k, i.x, i.vy - (i.k === 'trap' ? 9 : 19), s); }
   g.drawImage(V.tc, 0, 0);
+  for (const r of V.rocks) { sprite(g, 'boulder', r.x + Math.sin(V.time * 30) * 1.5, r.y, 44, Math.sin(V.time * 9) * .1); outlined(g, 'Cai no próximo tiro', r.x, r.y - 32, 14, '#ffe28a', 4); }
   // líquido
   const wv = (o, a) => { g.beginPath(); g.moveTo(-2000, H + 900); for (let x = -2000; x <= W + 2000; x += 24) g.lineTo(x, WATER + o + Math.sin(x / 60 + V.time * 1.6 + o) * 4); g.lineTo(W + 2000, H + 900); g.closePath(); g.globalAlpha = a; g.fill(); g.globalAlpha = 1; };
   g.fillStyle = th.liq2; wv(-3, .8); g.fillStyle = th.liq; wv(3, .92);
@@ -237,7 +238,6 @@ function drawPlayer(g, p) {
   g.save(); g.translate(p.x, p.y + 2 - bob); if (p.hurt > 0) g.translate(Math.sin(V.time * 70) * 3, 0); g.scale(f, 1); g.rotate((p.mov ? Math.sin(V.time * 14) * .06 : 0) + (p.atk > 0 ? .1 : 0)); g.scale(2 - br, br); drawHero(g, { cls: p.cls, col: p.col, hat: p.hat, atk: p.atk > 0 }); g.restore();
   if (p.sh > 0) { const cy = CLS[p.cls].cy; g.strokeStyle = '#8fd0ff'; g.lineWidth = 4; g.globalAlpha = .55 + Math.sin(V.time * 4) * .2; g.beginPath(); g.arc(p.x, p.y - cy - 4, 50, 0, 7); g.stroke(); g.globalAlpha = .14; g.fillStyle = '#8fd0ff'; g.fill(); g.globalAlpha = 1; }
   if (p.poi && Math.random() < .12) puff(1, p.x + rnd(-14, 14), p.y - 40, { s: 8, r: 5, c: ['#b06be0', '#7fd06b'], l: 1, up: 30 });
-  if (p.haunt) { g.globalAlpha = .8; sprite(g, 'fantasma', p.x - 34 * f, p.y - 80 + Math.sin(V.time * 4) * 5, 36, 0, f < 0); g.globalAlpha = 1; }
   const top = p.y - (p.cls === 'cavaleiro' ? 108 : 96); g.fillStyle = INK; g.fillRect(p.x - 31, top + 6, 62, 10); g.fillStyle = p.hp / p.mhp > .35 ? '#7fd06b' : '#e8542c'; g.fillRect(p.x - 29, top + 8, 58 * p.hp / p.mhp, 6); if (p.sh) { g.fillStyle = '#8fd0ff'; g.fillRect(p.x - 29, top + 8, 58 * Math.min(1, p.sh / 50), 2); }
   outlined(g, p.name, p.x, top, 16, p.id === NET.me ? '#ffe28a' : '#fff');
   if (act && p.id !== NET.me) { const m = muzzle(p, p.ang); g.fillStyle = '#fff'; for (let i = 0; i < 4; i++) { g.beginPath(); g.arc(m.x + Math.cos(p.ang) * i * 13, m.y - Math.sin(p.ang) * i * 13, 3.4 - i * .5, 0, 7); g.fill(); } }

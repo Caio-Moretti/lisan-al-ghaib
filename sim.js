@@ -94,7 +94,7 @@ function simulate(S, p, sk, ang, pow, dragon) {
   let n = 0; const T = () => Math.round(n * dt * 1000) / 1000;
   const ev = o => { o.t = T(); out.ev.push(o); };
   const spawn = o => { const rec = { k: o.k, t0: T(), pts: [r1(o.x), r1(o.y)] }; out.pr.push(rec); live.push(Object.assign({ wf: 1, age: 0, b: 0 }, o, { rec })); };
-  const die = (q, how) => { if (q.dead) return; q.dead = 1; q.hp = 0; q.sh = 0; q.poi = 0; q.haunt = 0; ev({ k: 'die', id: q.id, how }); };
+  const die = (q, how) => { if (q.dead) return; q.dead = 1; q.hp = 0; q.sh = 0; q.poi = 0; ev({ k: 'die', id: q.id, how }); };
   const hurt = (q, v) => {
     if (q.dead) return; v = Math.max(1, Math.round(v * CLS[q.cls].def)); const a = Math.min(q.sh, v); q.sh -= a; q.hp = Math.max(0, q.hp - (v - a));
     ev({ k: 'dmg', id: q.id, v: v - a, a, hp: q.hp, sh: q.sh }); if (!q.hp) die(q);
@@ -133,6 +133,8 @@ function simulate(S, p, sk, ang, pow, dragon) {
     }
     boom(x, y, o, direct);
   };
+  // Pedras que os fantasmas deixaram penduradas caem junto com o próximo tiro.
+  if (!dragon && S.rocks) for (const r of S.rocks.splice(0)) spawn({ k: 'rock', x: r.x, y: r.y, vx: 0, vy: 0, wf: 0, r: 50, dmg: 32 });
   if (dragon) {
     const dur = 5, dir = Math.random() < .5 ? 1 : -1; out.dr = { dir, dur };
     for (const q of S.ps) if (!q.dead) for (const off of [rnd(-50, 0), rnd(20, 80)]) {
