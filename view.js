@@ -177,7 +177,7 @@ function update(dt) {
   for (const t of V.txt) { t.t += dt; t.y -= 34 * dt; } V.txt = V.txt.filter(t => t.t < 1.5);
   for (const k in V.says) if ((V.says[k].t -= dt) <= 0) delete V.says[k];
   // câmera
-  const vw = cv.width / DPR, vh = cv.height / DPR, base = clamp(vh / 640, .6, 1.7); let z = base * V.zoom, tx = V.cam.x, ty = V.cam.y;
+  const vw = cv.width / DPR, vh = cv.height / DPR, base = clamp(Math.min(vh / 640, vw / 900), .6, 1.7); let z = base * V.zoom, tx = V.cam.x, ty = V.cam.y;
   if (s) {
     const lv = s.m.pr.filter(r => s.t >= r.t0 && s.t < r.t1);
     if (s.m.dr) { const u = clamp(s.t / s.m.dr.dur, 0, 1); tx = (s.m.dr.dir > 0 ? u : 1 - u) * W; ty = 430; z = base * .8; }
