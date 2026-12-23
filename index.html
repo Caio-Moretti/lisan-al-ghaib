@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LISAN AL GHAIB</title>
+<meta name="description" content="Batalha medieval por turnos no navegador, para até 6 jogadores.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M16 2l11 4v9c0 8-5 12-11 15C10 27 5 23 5 15V6z' fill='%23c43c2c' stroke='%231d1a16' stroke-width='2.5'/><path d='M16 8v15M11 13h10' stroke='%23f4dfae' stroke-width='3'/></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@500;700;800&family=Grenze+Gotisch:wght@600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="cv" aria-label="Campo de batalha"></canvas>
+
+<main id="title" class="screen">
+  <h1>Lisan al Ghaib</h1>
+  <p class="sub">Mire, carregue e exploda seus amigos. Até 6 jogadores.</p>
+  <div class="panel narrow">
+    <label for="nm">Seu nome</label>
+    <input id="nm" maxlength="14" autocomplete="off" placeholder="Como te chamam no reino">
+    <button id="bCreate" class="btn big">Criar sala</button>
+    <div class="row">
+      <input id="code" maxlength="5" autocomplete="off" placeholder="Código" aria-label="Código da sala">
+      <button id="bJoin" class="btn">Entrar</button>
+    </div>
+    <button id="bSolo" class="btn ghost">Treinar contra bots</button>
+    <p id="tErr" class="err" role="alert"></p>
+  </div>
+</main>
+
+<main id="lobby" class="screen" hidden>
+  <div class="panel wide">
+    <header class="lhead">
+      <div><h2>Sala <span id="lcode"></span></h2><p id="lhint"></p></div>
+      <button id="bCopy" class="btn">Copiar link</button>
+    </header>
+    <div class="lgrid">
+      <section>
+        <h3>Classe</h3>
+        <div id="classes"></div>
+        <div class="opts">
+          <div><h3>Cor</h3><div id="cols" class="chips"></div></div>
+          <div><h3>Chapéu</h3><div id="hats" class="chips"></div></div>
+        </div>
+        <label for="phrase">Frase de vitória</label>
+        <input id="phrase" maxlength="48" autocomplete="off" placeholder="O que você grita quando ganha">
+      </section>
+      <section>
+        <h3>Guerreiros</h3>
+        <ul id="plist"></ul>
+        <div id="hostCtl">
+          <button id="bBot" class="btn ghost">Adicionar bot</button>
+          <label for="mapSel">Cenário</label>
+          <select id="mapSel"></select>
+          <button id="bStart" class="btn big">Começar batalha</button>
+        </div>
+        <p id="waitHost">Esperando o dono da sala começar.</p>
+        <button id="bLeave" class="link">Sair da sala</button>
+      </section>
+    </div>
+  </div>
+</main>
+
+<div id="hud" hidden>
+  <div id="cards"></div>
+  <div id="topc">
+    <div id="timer">45</div>
+    <div id="windbox"><span>Vento</span><canvas id="windc" width="120" height="26"></canvas><b id="windv">0</b></div>
+    <div id="roundv"></div>
+  </div>
+  <canvas id="mini" width="240" height="100" aria-hidden="true"></canvas>
+  <div id="banner" role="status"></div>
+  <div id="emotes"></div>
+  <div id="bottom">
+    <div id="aimbox"><b id="angv">45°</b><small>ângulo</small></div>
+    <div id="mid">
+      <div id="power"><i id="pfill"></i><i id="pmark"></i></div>
+      <div id="walk"><i></i></div>
+      <div id="skills"></div>
+    </div>
+    <button id="bSkip" class="btn ghost">Pular vez</button>
+  </div>
+  <div id="ghostbar" hidden></div>
+  <div id="help">Mouse mira · segure o clique para a força · A e D andam · 1 a 4 poderes · botão direito arrasta o mapa</div>
+</div>
+
+<div id="over" class="screen" hidden>
+  <div class="panel narrow">
+    <canvas id="winc" width="260" height="220"></canvas>
+    <h2 id="winn"></h2><blockquote id="winp"></blockquote>
+    <h3>Placar da noite</h3><ol id="score"></ol>
+    <button id="bAgain" class="btn big">Voltar para a sala</button>
+    <p id="againWait">Esperando o dono da sala.</p>
+  </div>
+</div>
+<div id="audio"><button id="bMus" class="btn ghost">Música: ligada</button><button id="bSfx" class="btn ghost">Efeitos: desligados</button></div>
+<div id="toast" role="status"></div>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="sim.js"></script>
+<script src="host.js"></script>
+<script src="view.js"></script>
+<script src="ui.js"></script>
+</body>
+</html>
