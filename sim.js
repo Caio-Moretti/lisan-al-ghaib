@@ -6,7 +6,7 @@ const HATS = ['Nenhum', 'Coroa', 'Viking', 'Bobo', 'Bruxo', 'Balde', 'Elmo'];
 const CLS = {
   cavaleiro: { nome: 'Cavaleiro', hp: 280, walk: 170, def: .9, rad: 36, cy: 46, desc: 'Muita vida e armadura. A cabeça é enorme e fácil de acertar.', sk: [
     { nome: 'Machado', k: 'axe', cd: 0, r: 48, dmg: 38, d: 'Explosão média.' },
-    { nome: 'Salto Heroico', k: 'leap', cd: 4, free: 1, d: 'Voa num arco e empurra quem estiver onde cair. Não gasta a vez.' },
+    { nome: 'Salto Heroico', k: 'leap', cd: 4, free: 1, d: 'Cai esmagando: até 62 de dano e empurrão. Não gasta a vez.' },
     { nome: 'Martelo do Juízo', k: 'hammer', cd: 4, r: 88, dmg: 62, kb: 420, d: 'Pancada gigante que arremessa.' }] },
   mago: { nome: 'Mago', hp: 210, walk: 170, def: 1, rad: 22, cy: 27, desc: 'Frágil, mas dono das maiores explosões.', sk: [
     { nome: 'Bola de Fogo', k: 'fire', cd: 0, r: 58, dmg: 39, d: 'Explosão larga.' },
@@ -117,9 +117,9 @@ function simulate(S, p, sk, ang, pow, dragon, rockX) {
     }
     for (const q of S.ps) if (!q.dead && !air.has(q.id) && isAir(S.ter, q)) launch(q, 0, 0);
   };
-  const shove = (x, y, ex) => {
-    ev({ k: 'push', x: Math.round(x), y: Math.round(y), r: 75 });
-    for (const q of S.ps) if (!q.dead && q !== ex) { const dx = q.x - x, d = Math.hypot(dx, q.y - CLS[q.cls].cy - y), R = 75 + CLS[q.cls].rad; if (d < R) { const f = 1 - .4 * d / R; launch(q, (Math.sign(dx) || (Math.random() < .5 ? -1 : 1)) * 300 * f, -290 * f); } }
+  const shove = (x, y, ex, dmg = 0, r = 75) => {
+    ev({ k: 'push', x: Math.round(x), y: Math.round(y), r });
+    for (const q of S.ps) if (!q.dead && q !== ex) { const dx = q.x - x, d = Math.hypot(dx, q.y - CLS[q.cls].cy - y), R = r + CLS[q.cls].rad; if (d < R) { const f = 1 - .4 * d / R; if (dmg) hurt(q, dmg * (1 - .5 * d / R)); if (!q.dead) launch(q, (Math.sign(dx) || (Math.random() < .5 ? -1 : 1)) * 300 * f, -290 * f); } }
   };
   const impact = (o, x, y, direct) => {
     if (o.k === 'rock') { shove(x, y); return; }
@@ -194,7 +194,7 @@ function simulate(S, p, sk, ang, pow, dragon, rockX) {
       if (done || a.age % 2 === 0) a.rec.pts.push(r1(q.x), r1(q.y));
       if (done) {
         a.rec.t1 = T(); air.delete(id);
-        if (done === 2) { ev({ k: 'splash', x: q.x }); die(q, 'queda'); } else { if (a.leap) shove(q.x, q.y - 20, q); if (a.vy > 560 && !soft && !a.nf) hurt(q, (a.vy - 560) / 11); }
+        if (done === 2) { ev({ k: 'splash', x: q.x }); die(q, 'queda'); } else { if (a.leap) shove(q.x, q.y - 26, q, 62, 95); if (a.vy > 560 && !soft && !a.nf) hurt(q, (a.vy - 560) / 11); }
       }
     }
   }
